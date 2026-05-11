@@ -183,3 +183,15 @@ This project successfully demonstrates:
 * Client-server communication
 * MongoDB data persistence
 * Responsive frontend design
+
+# Environment Variables
+
+Create a `.env` file inside the `server` folder and add the following configuration:
+
+```env
+PORT=5000
+CLIENT_URL=http://localhost:5173
+MONGO_URI=mongodb://127.0.0.1:27017/student_portal
+BACKEND_SECRET_KEY=BACKEND_SECRET_KEY
+```
+
