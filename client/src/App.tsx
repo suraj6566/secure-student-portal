@@ -4,6 +4,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import LoginForm from './components/LoginForm';
 import StudentForm from './components/StudentForm';
 import StudentList from './components/StudentList';
+import type { LoginResponse } from './services/api';
 import { deleteStudent, getStudents, registerStudent, updateStudent } from './services/api';
 import type { Student, StudentFormValues } from './types/student';
 import { decryptData, encryptData } from './utils/crypto';
@@ -11,6 +12,7 @@ import { decryptData, encryptData } from './utils/crypto';
 const App = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [loggedInUser, setLoggedInUser] = useState<LoginResponse['user'] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -54,7 +56,22 @@ const App = () => {
       await loadStudents();
     } catch (error) {
       console.error(error);
-      toast.error('Unable to save student record.');
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'response' in error &&
+        typeof error.response === 'object' &&
+        error.response !== null &&
+        'data' in error.response &&
+        typeof error.response.data === 'object' &&
+        error.response.data !== null &&
+        'message' in error.response.data &&
+        typeof error.response.data.message === 'string'
+      ) {
+        toast.error(error.response.data.message);
+      } else {
+        toast.error('Unable to save student record.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -94,7 +111,12 @@ const App = () => {
 
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <div className="space-y-6">
-            <LoginForm />
+            <LoginForm onLoginSuccess={setLoggedInUser} />
+            {loggedInUser && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                Logged in as <span className="font-semibold">{loggedInUser.email}</span> ({loggedInUser.role})
+              </div>
+            )}
             <StudentForm
               editingStudent={editingStudent}
               isSubmitting={isSubmitting}

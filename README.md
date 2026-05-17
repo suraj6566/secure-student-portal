@@ -32,12 +32,14 @@ Backend
 
 # Features
 
-* Login form with validation
+* Login form with backend authentication
+* Default demo admin login
 * Student registration form
 * Create student record
 * Read student list
 * Update student details
 * Delete student record
+* Duplicate email prevention
 * Responsive dashboard UI
 * Toast notifications
 * Double AES encryption
@@ -73,10 +75,20 @@ Because of this flow, all student records remain encrypted inside MongoDB.
 
 | Method | Route            | Description      |
 | ------ | ---------------- | ---------------- |
+| POST   | /api/login       | Authenticate demo admin or registered student |
 | POST   | /api/register    | Create student   |
 | GET    | /api/students    | Get all students |
 | PUT    | /api/student/:id | Update student   |
 | DELETE | /api/student/:id | Delete student   |
+
+Demo login:
+
+```text
+Email: admin@example.com
+Password: admin123
+```
+
+Registration rejects duplicate student emails with `Email already registered`.
 
 ---
 
@@ -184,14 +196,14 @@ This project successfully demonstrates:
 * MongoDB data persistence
 * Responsive frontend design
 
-# Environment Variables
+# Environment Configuration
 
-Create a `.env` file inside the `server` folder and add the following configuration:
+The backend uses the actual `server/.env` file with this configuration:
 
 ```env
 PORT=5000
 CLIENT_URL=http://localhost:5173
 MONGO_URI=mongodb://127.0.0.1:27017/student_portal
 BACKEND_SECRET_KEY=BACKEND_SECRET_KEY
+FRONTEND_SECRET_KEY=FRONTEND_SECRET_KEY
 ```
-

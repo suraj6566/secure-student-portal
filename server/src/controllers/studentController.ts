@@ -1,10 +1,52 @@
 import type { Request, Response } from 'express';
+import dotenv from 'dotenv';
 import Student from '../models/Student';
-import { decryptData, encryptData } from '../utils/crypto';
+import { decryptData, decryptFrontendData, encryptData } from '../utils/crypto';
+
+dotenv.config();
 
 interface EncryptedRequestBody {
   encryptedData?: string;
 }
+
+interface StudentPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  dateOfBirth: string;
+  gender: string;
+  address: string;
+  courseEnrolled: string;
+  password: string;
+}
+
+interface LoginRequestBody {
+  email?: string;
+  password?: string;
+}
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const getDemoAdminEmail = () => process.env.DEMO_ADMIN_EMAIL ?? 'admin@example.com';
+const getDemoAdminPassword = () => process.env.DEMO_ADMIN_PASSWORD ?? 'admin123';
+
+const decryptStoredStudent = (encryptedData: string): StudentPayload => {
+  const frontendEncryptedData = decryptData(encryptedData);
+  return decryptFrontendData<StudentPayload>(frontendEncryptedData);
+};
+
+const findStudentByEmail = async (email: string, excludedStudentId?: string) => {
+  const normalizedEmail = normalizeEmail(email);
+  const students = await Student.find();
+
+  return students.find((student) => {
+    if (excludedStudentId && student._id.toString() === excludedStudentId) {
+      return false;
+    }
+
+    const decryptedStudent = decryptStoredStudent(student.encryptedData);
+    return normalizeEmail(decryptedStudent.email) === normalizedEmail;
+  });
+};
 
 export const registerStudent = async (req: Request<unknown, unknown, EncryptedRequestBody>, res: Response) => {
   try {
@@ -12,6 +54,13 @@ export const registerStudent = async (req: Request<unknown, unknown, EncryptedRe
 
     if (!encryptedData) {
       return res.status(400).json({ message: 'encryptedData is required' });
+    }
+
+    const incomingStudent = decryptFrontendData<StudentPayload>(encryptedData);
+    const existingStudent = await findStudentByEmail(incomingStudent.email);
+
+    if (existingStudent) {
+      return res.status(409).json({ message: 'Email already registered' });
     }
 
     const doubleEncryptedData = encryptData(encryptedData);
@@ -50,6 +99,13 @@ export const updateStudent = async (
       return res.status(400).json({ message: 'encryptedData is required' });
     }
 
+    const incomingStudent = decryptFrontendData<StudentPayload>(encryptedData);
+    const existingStudent = await findStudentByEmail(incomingStudent.email, req.params.id);
+
+    if (existingStudent) {
+      return res.status(409).json({ message: 'Email already registered' });
+    }
+
     const student = await Student.findByIdAndUpdate(
       req.params.id,
       { encryptedData: encryptData(encryptedData) },
@@ -64,6 +120,45 @@ export const updateStudent = async (
   } catch (error) {
     console.error('Update student failed:', error);
     return res.status(500).json({ message: 'Failed to update student' });
+  }
+};
+
+export const login = async (req: Request<unknown, unknown, LoginRequestBody>, res: Response) => {
+  try {
+    const email = req.body.email?.trim();
+    const password = req.body.password;
+
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required' });
+    }
+
+    const demoAdminEmail = getDemoAdminEmail();
+    const demoAdminPassword = getDemoAdminPassword();
+
+    if (normalizeEmail(email) === normalizeEmail(demoAdminEmail) && password === demoAdminPassword) {
+      return res.status(200).json({
+        message: 'Login successful',
+        user: { email: demoAdminEmail, role: 'admin' },
+      });
+    }
+
+    const students = await Student.find();
+    const matchingStudent = students.find((student) => {
+      const decryptedStudent = decryptStoredStudent(student.encryptedData);
+      return normalizeEmail(decryptedStudent.email) === normalizeEmail(email) && decryptedStudent.password === password;
+    });
+
+    if (!matchingStudent) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    return res.status(200).json({
+      message: 'Login successful',
+      user: { email, role: 'student' },
+    });
+  } catch (error) {
+    console.error('Login failed:', error);
+    return res.status(500).json({ message: 'Failed to login' });
   }
 };
 

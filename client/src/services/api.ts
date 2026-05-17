@@ -1,6 +1,19 @@
 import axios from 'axios';
 import type { EncryptedPayload } from '../types/student';
 
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  message: string;
+  user: {
+    email: string;
+    role: 'admin' | 'student';
+  };
+}
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api',
   headers: {
@@ -10,6 +23,11 @@ const api = axios.create({
 
 export const registerStudent = async (encryptedData: string) => {
   const response = await api.post('/register', { encryptedData });
+  return response.data;
+};
+
+export const loginUser = async (credentials: LoginCredentials): Promise<LoginResponse> => {
+  const response = await api.post<LoginResponse>('/login', credentials);
   return response.data;
 };
 
